@@ -1,0 +1,66 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 45 100% 98%;
+    --foreground: 40 10% 15%;
+
+    --card: 45 100% 99%;
+    --card-foreground: 40 10% 15%;
+
+    --popover: 45 100% 99%;
+    --popover-foreground: 40 10% 15%;
+
+    --primary: 43 100% 50%;
+    --primary-foreground: 40 10% 15%;
+
+    --secondary: 42 100% 65%;
+    --secondary-foreground: 40 10% 15%;
+
+    --muted: 45 70% 95%;
+    --muted-foreground: 40 10% 40%;
+
+    --accent: 42 100% 75%;
+    --accent-foreground: 40 10% 15%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 45 100% 98%;
+
+    --border: 42 50% 85%;
+    --input: 42 50% 85%;
+    --ring: 43 100% 50%;
+
+    --radius: 1rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-bricolage;
+  }
+
+  .kidz-card {
+    @apply bg-white rounded-2xl p-6 shadow-lg border border-kidz-light hover:shadow-xl transition-all duration-300;
+  }
+
+  .kidz-button {
+    @apply bg-kidz-primary text-foreground font-medium py-2 px-6 rounded-full hover:bg-kidz-dark hover:scale-105 transition-all duration-200 shadow-md;
+  }
+
+  .kidz-container {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  .gradient-text {
+    @apply text-transparent bg-clip-text bg-gradient-to-r from-kidz-dark via-kidz-primary to-kidz-accent;
+  }
+}
