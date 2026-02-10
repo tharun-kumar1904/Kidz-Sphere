@@ -1,0 +1,70 @@
+# Kidz Sphere — AI Upgrade Walkthrough
+
+## What Changed
+
+Transformed the entire Kidz Sphere app from a hardcoded educational toy into a fully AI-driven learning platform.
+
+### Backend (`backend/`)
+
+| File | Purpose |
+|------|---------|
+| [index.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/index.js) | Express server with CORS, rate limiting (60/min general, 20/min for AI), morgan logging, all routes |
+| [lib/groq.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/groq.js) | Groq SDK client with [chatCompletion()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/groq.js#9-31) and [jsonCompletion()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/groq.js#32-56) helpers |
+| [lib/replicate.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/replicate.js) | Replicate SDXL client for text-to-image and drawing-to-image with child-safe filtering |
+| [lib/supabase.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/supabase.js) | Supabase client with graceful fallback when not configured |
+| [routes/stories.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/stories.js) | `/generate-story`, `/generate-bedtime-story` |
+| [routes/images.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/images.js) | `/generate-image-text`, `/generate-image-drawing` with content safety filter |
+| [routes/quiz.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/quiz.js) | `/generate-quiz`, `/save-quiz-score` with age-adaptive difficulty + fallback |
+| [routes/learning.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/learning.js) | `/generate-alphabet`, `/generate-adventure`, `/generate-daily-activities`, `/generate-drawing-prompt` |
+| [routes/user.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/user.js) | `/save-user-progress`, `/get-unseen-content`, `/user-profile` |
+
+### Database ([schema.sql](file:///c:/Users/tharu/Downloads/Kidz%20sphere/supabase/schema.sql))
+
+7 tables: `profiles`, `story_history`, `image_history`, `quiz_history`, `drawing_history`, `alphabet_progress`, `user_preferences` — all with RLS policies.
+
+### Frontend Pages Rewritten
+
+| Page | What was removed | What replaced it |
+|------|-----------------|-----------------|
+| [Stories.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Stories.tsx) | 3 hardcoded stories | AI-generated unique stories via Groq |
+| [BedtimeStories.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx) | Template-string story | AI bedtime story from character+place+object |
+| [TextToImage.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/TextToImage.tsx) | Unsplash URLs + mock dictionary | Real AI image generation via Replicate SDXL |
+| [EarlyLearning.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/EarlyLearning.tsx) | 26 hardcoded alphabet entries | AI-generated word, explanation, activity, fun fact per letter |
+| [Games.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Games.tsx) | 5 static questions, 3 riddles | AI quizzes: counting (3-5), add/sub (6-8), mul/div (9-12) |
+| [Adventures.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Adventures.tsx) | Static scene tree | Dynamic AI choose-your-own-adventure |
+| [DrawingPrompts.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/DrawingPrompts.tsx) | 10 static prompts | AI-generated creative prompts with tips |
+| [DailyActivities.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/DailyActivities.tsx) | 5 static activities | AI-generated categorized activities |
+| [DrawingCanvas.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/components/Canvas/DrawingCanvas.tsx) | HuggingFace classifier | AI image enhancement (drawing → realistic image) |
+| [Dashboard.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Dashboard.tsx) | Hardcoded activities | AI daily suggestions + quick story generator |
+
+### API Client ([api.ts](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/lib/api.ts))
+
+Centralized, strongly-typed client. All AI calls go through the backend — **zero API keys in frontend code**.
+
+---
+
+## Verification
+
+- ✅ **Frontend build** passes (`vite build` → success)
+- ✅ **Backend dependencies** installed
+- ⏳ **Backend server** — requires real Groq API key (current key preserved from original [.env](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env))
+- ⏳ **Replicate** — requires real API token (currently placeholder `replicate_xxx`)
+- ⏳ **Supabase** — requires project URL and service key (optional, app works without it)
+
+## How to Run
+
+```bash
+# 1. Start backend
+cd backend
+npm run dev
+
+# 2. Start frontend (in another terminal)
+cd ..
+npm run dev
+```
+
+## Next Steps for User
+
+1. **Add a real Replicate API token** in [backend/.env](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env) — [get one at replicate.com](https://replicate.com)
+2. **Set up Supabase** (optional) — run [supabase/schema.sql](file:///c:/Users/tharu/Downloads/Kidz%20sphere/supabase/schema.sql) in your Supabase SQL editor, add URL and key to [.env](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env)
+3. **Test each feature** in the browser

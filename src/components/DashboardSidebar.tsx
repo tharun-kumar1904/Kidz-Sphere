@@ -4,9 +4,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { 
+import {
   Calendar, BookOpen, Moon, Lightbulb, Gamepad,
-  Star, Award, Edit, Home, Menu, LogIn, X, Image
+  Star, Award, Edit, Home, Menu, LogIn, X, Image,
+  Pencil, BarChart3
 } from "lucide-react";
 
 interface NavItemProps {
@@ -52,6 +53,8 @@ const DashboardSidebar = () => {
     { icon: <Star size={20} />, label: "Roleplay Adventures", to: "/dashboard/adventures" },
     { icon: <Award size={20} />, label: "DIY Projects", to: "/dashboard/projects" },
     { icon: <Edit size={20} />, label: "ABC & 123", to: "/dashboard/early-learning" },
+    { icon: <Pencil size={20} />, label: "Drawing Studio", to: "/dashboard/drawing" },
+    { icon: <BarChart3 size={20} />, label: "My Progress", to: "/dashboard/analytics" },
   ];
 
   const toggleMobileSidebar = () => {
@@ -61,7 +64,7 @@ const DashboardSidebar = () => {
   const closeMobileSidebar = () => {
     setIsMobileSidebarOpen(false);
   };
-  
+
   const handleLogout = () => {
     // In a real app with authentication, we would clear the auth state here
     toast({
@@ -109,8 +112,8 @@ const DashboardSidebar = () => {
         </div>
 
         <div className="p-6 border-t border-kidz-light mt-4">
-          <Button 
-            variant="outline" 
+          <Button
+            variant="outline"
             className="w-full border-kidz-primary hover:bg-kidz-light"
             onClick={handleLogout}
           >
@@ -125,7 +128,7 @@ const DashboardSidebar = () => {
         <div className="lg:hidden fixed inset-0 z-40 flex">
           {/* Backdrop */}
           <div className="fixed inset-0 bg-gray-800/50 backdrop-blur-sm" onClick={closeMobileSidebar}></div>
-          
+
           {/* Sidebar */}
           <div className="relative flex-1 flex flex-col max-w-xs w-full bg-white shadow-xl">
             <div className="absolute top-0 right-0 p-4">
@@ -133,7 +136,7 @@ const DashboardSidebar = () => {
                 <X size={20} />
               </Button>
             </div>
-            
+
             <div className="p-6">
               <Link to="/" className="flex items-center gap-2 mb-8" onClick={closeMobileSidebar}>
                 <div className="bg-gradient-to-r from-kidz-primary to-kidz-dark rounded-lg p-2">
@@ -157,8 +160,8 @@ const DashboardSidebar = () => {
             </div>
 
             <div className="p-6 border-t border-kidz-light mt-auto">
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 className="w-full border-kidz-primary hover:bg-kidz-light"
                 onClick={() => {
                   closeMobileSidebar();

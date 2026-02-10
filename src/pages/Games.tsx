@@ -1,183 +1,178 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { Button } from "@/components/ui/button";
-import { Lightbulb } from "lucide-react";
+import { Lightbulb, Loader2, Trophy, Star, RefreshCw } from "lucide-react";
+import { generateQuiz, type QuizQuestion } from "@/lib/api";
 
 const Games = () => {
   const { toast } = useToast();
-  const [currentGame, setCurrentGame] = useState("math");
-  const [mathQuestion, setMathQuestion] = useState({ question: "5 + 3 = ?", answer: "8" });
+  const [ageGroup, setAgeGroup] = useState("6-8");
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [userAnswer, setUserAnswer] = useState("");
-  const [riddle, setRiddle] = useState({
-    question: "I'm tall when I'm young, and short when I'm old. What am I?",
-    answer: "A candle",
-    revealed: false
-  });
-  
-  const mathQuestions = [
-    { question: "7 + 4 = ?", answer: "11" },
-    { question: "10 - 3 = ?", answer: "7" },
-    { question: "2 × 5 = ?", answer: "10" },
-    { question: "12 ÷ 3 = ?", answer: "4" },
-    { question: "9 + 5 = ?", answer: "14" },
-  ];
-  
-  const riddles = [
-    {
-      question: "What has a head and a tail but no body?",
-      answer: "A coin",
-      revealed: false
-    },
-    {
-      question: "What has many keys but can't open a single lock?",
-      answer: "A piano",
-      revealed: false
-    },
-    {
-      question: "What gets wetter as it dries?",
-      answer: "A towel",
-      revealed: false
-    }
-  ];
+  const [score, setScore] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isFinished, setIsFinished] = useState(false);
+  const [showResult, setShowResult] = useState<"correct" | "wrong" | null>(null);
 
-  const handleNewMathQuestion = () => {
-    const randomIndex = Math.floor(Math.random() * mathQuestions.length);
-    setMathQuestion(mathQuestions[randomIndex]);
+  const loadQuiz = async (group: string) => {
+    setIsLoading(true);
+    setAgeGroup(group);
+    setScore(0);
+    setCurrentIndex(0);
     setUserAnswer("");
+    setIsFinished(false);
+    setShowResult(null);
+
+    try {
+      const data = await generateQuiz(group, 5);
+      setQuestions(data.quiz.questions);
+      toast({ title: "Quiz Ready! 🧠", description: `${data.quiz.topic} — ${data.quiz.questions.length} questions. Good luck!` });
+    } catch (error: any) {
+      toast({ title: "Oops!", description: error.message || "Could not load quiz.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const checkMathAnswer = () => {
-    if (userAnswer === mathQuestion.answer) {
+  const checkAnswer = () => {
+    if (!questions[currentIndex]) return;
+
+    const correct = userAnswer.trim() === questions[currentIndex].answer.trim();
+    setShowResult(correct ? "correct" : "wrong");
+
+    if (correct) {
+      setScore(s => s + 1);
       toast({
-        title: "Correct! 🎉",
-        description: "Great job solving the math problem!",
+        title: questions[currentIndex].encouragement || "Correct! 🎉",
+        description: "Great job solving that one!",
       });
-      setTimeout(handleNewMathQuestion, 1500);
     } else {
       toast({
-        title: "Not quite right.",
-        description: "Try again!",
-        variant: "destructive"
+        title: "Not quite right",
+        description: `The answer was ${questions[currentIndex].answer}. Keep trying! 💪`,
+        variant: "destructive",
       });
     }
-  };
-  
-  const handleNewRiddle = () => {
-    const randomIndex = Math.floor(Math.random() * riddles.length);
-    setRiddle({ ...riddles[randomIndex], revealed: false });
+
+    // Move to next question after delay
+    setTimeout(() => {
+      setShowResult(null);
+      setUserAnswer("");
+      if (currentIndex + 1 >= questions.length) {
+        setIsFinished(true);
+      } else {
+        setCurrentIndex(i => i + 1);
+      }
+    }, 1500);
   };
 
-  const revealRiddleAnswer = () => {
-    setRiddle({ ...riddle, revealed: true });
+  const getEncouragement = () => {
+    const pct = (score / questions.length) * 100;
+    if (pct === 100) return "🏆 PERFECT SCORE! You're a math genius!";
+    if (pct >= 80) return "🌟 Amazing! You're really good at math!";
+    if (pct >= 60) return "👍 Good job! Keep practicing and you'll be even better!";
+    return "💪 Nice try! Practice makes perfect — try again!";
   };
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-kidz-background">
       <DashboardSidebar />
-      
+
       <main className="flex-1 p-4 lg:p-8 pt-16 lg:pt-8">
         <div className="kidz-container">
           <header className="mb-8">
-            <h1 className="text-3xl font-bold mb-2">Brain Games</h1>
-            <p className="text-gray-600">Fun puzzles and challenges to exercise your brain!</p>
+            <h1 className="text-3xl font-bold mb-2">Math Quiz Challenge</h1>
+            <p className="text-gray-600">AI-generated math quizzes — every game is unique!</p>
           </header>
 
+          {/* Age group selector */}
           <div className="flex flex-wrap gap-4 mb-8">
-            <Button 
-              onClick={() => setCurrentGame("math")}
-              variant={currentGame === "math" ? "default" : "outline"}
-              className={currentGame === "math" ? "bg-kidz-primary" : ""}
-            >
-              Math Challenge
-            </Button>
-            <Button 
-              onClick={() => setCurrentGame("riddles")}
-              variant={currentGame === "riddles" ? "default" : "outline"}
-              className={currentGame === "riddles" ? "bg-kidz-primary" : ""}
-            >
-              Riddles
-            </Button>
+            {[
+              { group: "3-5", label: "Ages 3-5 (Counting)", emoji: "🔢" },
+              { group: "6-8", label: "Ages 6-8 (Add/Subtract)", emoji: "➕" },
+              { group: "9-12", label: "Ages 9-12 (Multiply/Divide)", emoji: "✖️" },
+            ].map(({ group, label, emoji }) => (
+              <Button
+                key={group}
+                onClick={() => loadQuiz(group)}
+                variant={ageGroup === group && questions.length > 0 ? "default" : "outline"}
+                className={ageGroup === group && questions.length > 0 ? "bg-kidz-primary" : ""}
+                disabled={isLoading}
+              >
+                {emoji} {label}
+              </Button>
+            ))}
           </div>
 
-          {currentGame === "math" && (
-            <div className="kidz-card border-kidz-secondary max-w-3xl mx-auto">
-              <div className="flex items-center mb-4">
-                <div className="bg-kidz-light p-3 rounded-full">
-                  <Lightbulb className="h-6 w-6 text-kidz-dark" />
-                </div>
-                <h3 className="text-xl font-bold ml-3">Math Challenge</h3>
+          <div className="kidz-card border-kidz-secondary max-w-3xl mx-auto">
+            <div className="flex items-center mb-4">
+              <div className="bg-kidz-light p-3 rounded-full">
+                <Lightbulb className="h-6 w-6 text-kidz-dark" />
               </div>
-              
-              <div className="bg-kidz-light/50 rounded-lg p-6 mb-6 border border-kidz-light text-center">
-                <p className="text-3xl font-bold mb-8">{mathQuestion.question}</p>
-                
-                <div className="max-w-xs mx-auto mb-6">
-                  <input
-                    type="text"
-                    value={userAnswer}
-                    onChange={(e) => setUserAnswer(e.target.value)}
-                    className="w-full text-center text-2xl p-3 border border-gray-300 rounded-md"
-                    placeholder="Your answer"
-                  />
-                </div>
-                
-                <Button 
-                  onClick={checkMathAnswer}
-                  className="bg-kidz-primary hover:bg-kidz-dark mr-2"
-                >
-                  Check Answer
-                </Button>
-                <Button 
-                  onClick={handleNewMathQuestion}
-                  variant="outline"
-                  className="border-kidz-primary"
-                >
-                  New Question
-                </Button>
-              </div>
+              <h3 className="text-xl font-bold ml-3">Math Challenge</h3>
+              {questions.length > 0 && !isFinished && (
+                <span className="ml-auto text-sm text-gray-500">
+                  Question {currentIndex + 1}/{questions.length} • Score: {score}
+                </span>
+              )}
             </div>
-          )}
-          
-          {currentGame === "riddles" && (
-            <div className="kidz-card border-kidz-secondary max-w-3xl mx-auto">
-              <div className="flex items-center mb-4">
-                <div className="bg-kidz-light p-3 rounded-full">
-                  <Lightbulb className="h-6 w-6 text-kidz-dark" />
+
+            <div className="bg-kidz-light/50 rounded-lg p-6 mb-6 border border-kidz-light text-center">
+              {isLoading ? (
+                <div className="py-12">
+                  <Loader2 className="h-10 w-10 animate-spin text-kidz-primary mx-auto mb-4" />
+                  <p className="text-lg">AI is creating your quiz...</p>
                 </div>
-                <h3 className="text-xl font-bold ml-3">Riddles</h3>
-              </div>
-              
-              <div className="bg-kidz-light/50 rounded-lg p-6 mb-6 border border-kidz-light text-center">
-                <p className="text-2xl font-medium mb-8">{riddle.question}</p>
-                
-                {riddle.revealed ? (
-                  <div className="mb-6">
-                    <p className="text-xl font-bold text-kidz-primary">Answer:</p>
-                    <p className="text-2xl">{riddle.answer}</p>
+              ) : isFinished ? (
+                <div className="py-8">
+                  <Trophy className="h-16 w-16 text-amber-500 mx-auto mb-4" />
+                  <p className="text-3xl font-bold mb-2">Score: {score}/{questions.length}</p>
+                  <p className="text-xl mb-6">{getEncouragement()}</p>
+                  <div className="flex justify-center gap-4">
+                    <Button onClick={() => loadQuiz(ageGroup)} className="bg-kidz-primary hover:bg-kidz-dark">
+                      <RefreshCw className="mr-2 h-4 w-4" /> New Quiz
+                    </Button>
                   </div>
-                ) : (
-                  <Button 
-                    onClick={revealRiddleAnswer}
-                    className="bg-kidz-primary hover:bg-kidz-dark mb-6"
-                  >
-                    Reveal Answer
-                  </Button>
-                )}
-                
-                <div>
-                  <Button 
-                    onClick={handleNewRiddle}
-                    variant="outline"
-                    className="border-kidz-primary"
-                  >
-                    New Riddle
-                  </Button>
                 </div>
-              </div>
+              ) : questions.length > 0 ? (
+                <>
+                  <p className="text-3xl font-bold mb-8">{questions[currentIndex].question}</p>
+
+                  {questions[currentIndex].hint && (
+                    <p className="text-sm text-gray-500 mb-4">💡 Hint: {questions[currentIndex].hint}</p>
+                  )}
+
+                  <div className="max-w-xs mx-auto mb-6">
+                    <input
+                      type="text"
+                      value={userAnswer}
+                      onChange={(e) => setUserAnswer(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && checkAnswer()}
+                      className={`w-full text-center text-2xl p-3 border rounded-md transition-colors ${showResult === "correct" ? "border-green-500 bg-green-50" :
+                          showResult === "wrong" ? "border-red-500 bg-red-50" :
+                            "border-gray-300"
+                        }`}
+                      placeholder="Your answer"
+                      disabled={showResult !== null}
+                    />
+                  </div>
+
+                  <Button onClick={checkAnswer} className="bg-kidz-primary hover:bg-kidz-dark mr-2" disabled={!userAnswer.trim() || showResult !== null}>
+                    Check Answer
+                  </Button>
+                </>
+              ) : (
+                <div className="py-12">
+                  <Star className="h-12 w-12 text-kidz-primary/40 mx-auto mb-4" />
+                  <p className="text-xl text-gray-500 mb-4">Select your age group above to start a quiz!</p>
+                  <p className="text-sm text-gray-400">Every quiz is uniquely generated by AI</p>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </main>
     </div>

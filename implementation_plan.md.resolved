@@ -1,0 +1,200 @@
+# Kidz Sphere — AI-Driven Upgrade Implementation Plan
+
+## Codebase Analysis Summary
+
+The current project has significant gaps:
+
+| Area | Current State | Target State |
+|------|-------------|-------------|
+| **Backend** | Empty Express skeleton (0 routes) | Full API proxy with 8+ endpoints |
+| **Stories** | 3 hardcoded story strings | AI-generated via Groq LLM |
+| **Bedtime Stories** | Template string interpolation (`${character}`) | AI-generated via Groq LLM |
+| **Text→Image** | Unsplash URL construction (no AI) | Real AI image gen via Replicate |
+| **Drawing→Image** | HuggingFace classifier only (recognition, not generation) | Drawing→AI enhanced image via Replicate |
+| **Math Quiz** | 5 static questions | AI-generated, age-adaptive quizzes |
+| **Alphabet** | 26 hardcoded entries with static Unsplash URLs | AI-generated explanations + AI images |
+| **Adventures** | Static scene tree (hardcoded object) | AI-generated branching narratives |
+| **Auth** | localStorage-based fake auth | Supabase Auth |
+| **Database** | None (localStorage only) | Supabase PostgreSQL |
+| **API Keys** | Groq key mislabeled in [.env](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env), exposed pattern | Properly secured server-side only |
+
+## User Review Required
+
+> [!IMPORTANT]
+> **API Key Decisions**: The existing [.env](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env) contains a Groq API key (mislabeled as `OPENAI_API_KEY`) and a placeholder `REPLICATE_API_TOKEN=replicate_xxx`. You will need to provide:
+> 1. A valid **Groq API key** (for story/quiz/alphabet generation via LLM)
+> 2. A valid **Replicate API token** (for AI image generation — SDXL/Flux models)
+> 3. **Supabase** project URL and anon key (for database + auth)
+>
+> The system will work with placeholder values during development but real API keys are needed for testing.
+
+> [!WARNING]
+> **TailwindCSS**: The project uses TailwindCSS extensively. I will preserve the existing design system (`kidz-*` classes) and only modify content logic, not styling.
+
+> [!CAUTION]
+> **Breaking Change**: The [DrawingCanvas.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/components/Canvas/DrawingCanvas.tsx) currently loads a HuggingFace model in-browser for image classification. I'll keep this feature but also add a "Generate AI Image from Drawing" button that sends the drawing to the backend for AI image generation via Replicate.
+
+---
+
+## Proposed Changes
+
+### Backend — API Proxy Layer
+
+This is the largest new component. All AI API calls go through the backend to keep keys secure.
+
+#### [MODIFY] [package.json](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/package.json)
+- Add dependencies: `dotenv`, `cors`, `express-rate-limit`, `groq-sdk`, `replicate`, `@supabase/supabase-js`, `multer`, `morgan`
+
+#### [MODIFY] [.env](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env)
+- Rename `OPENAI_API_KEY` → `GROQ_API_KEY`
+- Add `REPLICATE_API_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
+- Add `FRONTEND_URL=http://localhost:5173`
+
+#### [MODIFY] [index.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/index.js)
+- Complete rewrite: add middleware (CORS, rate limiting, morgan logging, error handler)
+- Import and mount route modules
+
+#### [NEW] [routes/stories.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/stories.js)
+- `POST /api/generate-story` — Sends prompt to Groq LLM, returns unique child-friendly story
+- `POST /api/generate-bedtime-story` — Takes character/place/object, generates story via Groq
+
+#### [NEW] [routes/images.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/images.js)
+- `POST /api/generate-image-text` — Takes text prompt, generates child-safe image via Replicate (SDXL)
+- `POST /api/generate-image-drawing` — Takes base64 drawing, generates enhanced image via Replicate (img2img)
+
+#### [NEW] [routes/quiz.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/quiz.js)
+- `POST /api/generate-quiz` — Takes age range, generates math quiz via Groq with scoring
+
+#### [NEW] [routes/learning.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/learning.js)
+- `POST /api/generate-alphabet` — Takes letter, generates word/explanation/activity via Groq
+- `POST /api/generate-adventure` — Takes current scene context, generates next scene via Groq
+
+#### [NEW] [routes/user.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/routes/user.js)
+- `POST /api/save-user-progress` — Saves activity to Supabase
+- `GET /api/get-unseen-content` — Queries Supabase for personalization
+
+#### [NEW] [lib/groq.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/groq.js)
+- Groq client initialization and helper functions
+
+#### [NEW] [lib/replicate.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/replicate.js)
+- Replicate client initialization and image generation helpers
+
+#### [NEW] [lib/supabase.js](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/lib/supabase.js)
+- Supabase client initialization
+
+#### [NEW] [.env.example](file:///c:/Users/tharu/Downloads/Kidz%20sphere/backend/.env.example)
+- Template with all required env vars
+
+---
+
+### Supabase Database Schema
+
+#### [NEW] [supabase/schema.sql](file:///c:/Users/tharu/Downloads/Kidz%20sphere/supabase/schema.sql)
+Tables:
+- `profiles` — user_id, display_name, age, preferences (JSONB)
+- `story_history` — user_id, story_title, story_hash, created_at
+- `image_history` — user_id, prompt, image_url, type (text/drawing), created_at
+- `quiz_history` — user_id, age_group, score, total, questions (JSONB), created_at
+- `drawing_history` — user_id, drawing_data_url, ai_guess, created_at
+- `alphabet_progress` — user_id, letter, seen_at
+- `user_preferences` — user_id, preferred_voice, theme, last_activity
+
+---
+
+### Frontend — API Client & Page Rewrites
+
+#### [NEW] [api.ts](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/lib/api.ts)
+- Centralized fetch wrapper pointing to `http://localhost:3001/api`
+- Functions: [generateStory()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx#61-107), [generateBedtimeStory()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx#108-134), `generateImageFromText()`, `generateImageFromDrawing()`, `generateQuiz()`, `generateAlphabetContent()`, `generateAdventureScene()`, `saveProgress()`, `getUnseenContent()`
+
+#### [NEW] [supabase.ts](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/lib/supabase.ts)
+- Supabase client for frontend (auth only, using anon key — safe to expose)
+
+#### [MODIFY] [Stories.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Stories.tsx)
+- Remove all hardcoded story strings
+- Add loading state, call [generateStory()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx#61-107) on mount and "New Story" click
+- Keep existing TTS (Web Speech API) — it works well
+
+#### [MODIFY] [BedtimeStories.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx)
+- Remove template string [generateBedtimeStory()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx#108-134) function
+- Call backend [generateBedtimeStory()](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/BedtimeStories.tsx#108-134) with character/place/object
+
+#### [MODIFY] [TextToImage.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/TextToImage.tsx)
+- Remove Unsplash URL construction and hardcoded dictionaries
+- Call backend `generateImageFromText()` for real AI image generation
+- Keep content safety filter (move filtering to backend too)
+
+#### [MODIFY] [EarlyLearning.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/EarlyLearning.tsx)
+- Remove all 26 hardcoded `alphabetItems` and 10 hardcoded `numberItems`
+- Fetch AI-generated content per letter/number from backend
+- Add Web Speech API pronunciation on click
+
+#### [MODIFY] [Games.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Games.tsx)
+- Remove 5 static math questions and 3 static riddles
+- Add age selector (3-5, 6-8, 9-12)
+- Fetch AI-generated quizzes from backend
+- Add score tracking and encouragement messages
+
+#### [MODIFY] [Adventures.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/Adventures.tsx)
+- Remove hardcoded `adventureScenes` object
+- Generate scenes dynamically via backend AI
+- Each choice generates the next scene on-the-fly
+
+#### [MODIFY] [DrawingPrompts.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/DrawingPrompts.tsx)
+- Remove 10 hardcoded prompts
+- Fetch AI-generated prompts
+- Add "Generate Image from Drawing" button
+
+#### [MODIFY] [DrawingCanvas.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/components/Canvas/DrawingCanvas.tsx)
+- Keep existing HuggingFace classifier
+- Add new "Generate AI Image" button that sends canvas to backend
+
+#### [MODIFY] [DailyActivities.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/DailyActivities.tsx)
+- Remove 5 hardcoded activities
+- Fetch AI-generated daily activities from backend
+
+#### [MODIFY] [SignIn.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/SignIn.tsx) & [SignUp.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/pages/SignUp.tsx)
+- Replace localStorage auth with Supabase Auth
+- Create auth context provider
+
+#### [NEW] [AuthContext.tsx](file:///c:/Users/tharu/Downloads/Kidz%20sphere/src/contexts/AuthContext.tsx)
+- React context for Supabase auth session management
+
+#### [NEW] [.env.example](file:///c:/Users/tharu/Downloads/Kidz%20sphere/.env.example)
+- Frontend env vars: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`
+
+---
+
+## Verification Plan
+
+### Automated Tests
+
+Since this project has no existing test infrastructure, I'll verify by:
+
+1. **Backend endpoint testing** — After creating the backend, I'll start the server and use `curl` commands to test each endpoint:
+   ```
+   cd backend && node index.js
+   # Then in another terminal:
+   curl -X POST http://localhost:3001/api/generate-story -H "Content-Type: application/json" -d "{\"age\": 7}"
+   curl -X POST http://localhost:3001/api/generate-quiz -H "Content-Type: application/json" -d "{\"ageGroup\": \"6-8\"}"
+   ```
+
+2. **Frontend build check** — Verify the frontend compiles without errors:
+   ```
+   cd "c:\Users\tharu\Downloads\Kidz sphere" && npm run build
+   ```
+
+### Manual Verification
+
+After implementation, test the following in the browser:
+
+1. **Start both servers**: Backend on port 3001, frontend on port 5173
+2. **Stories page**: Click "Read Another Story" — should show loading spinner then a unique AI-generated story (not the old hardcoded ones)
+3. **Bedtime Stories page**: Select character/place/object, click Generate — should call backend and return AI-generated story
+4. **Text to Image page**: Type "apple", click Create — should show an AI-generated image (not an Unsplash photo)
+5. **Games page**: Select age group, get math quiz — questions should be dynamically generated, not from the old static list
+6. **ABC & 123 page**: Navigate letters — content should load dynamically with AI-generated descriptions
+7. **Drawing page**: Draw something, click "Generate AI Image" — should send drawing to backend and return enhanced image
+
+> [!NOTE]
+> Full end-to-end testing requires valid API keys. Without them, the backend will return appropriate error messages. I'll implement graceful fallbacks for when API keys are missing.

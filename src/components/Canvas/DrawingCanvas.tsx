@@ -1,231 +1,205 @@
-import { useEffect, useRef, useState } from "react";
-import { Canvas as FabricCanvas } from "fabric";
-import { Button } from "@/components/ui/button";
-import { pipeline } from "@huggingface/transformers";
-import { Brush, Eraser, Trash2, Loader2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 
-const DrawingCanvas = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [fabricCanvas, setFabricCanvas] = useState<FabricCanvas | null>(null);
-  const [isDrawing, setIsDrawing] = useState(true);
-  const [classifier, setClassifier] = useState<any>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
+import React, { useRef, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { Loader2, Wand, Trash2, Download, Palette } from "lucide-react";
+import { generateImageFromDrawing } from "@/lib/api";
+
+interface DrawingCanvasProps {
+  width?: number;
+  height?: number;
+}
+
+const COLORS = [
+  "#000000", "#FF0000", "#FF6B00", "#FFD700", "#00CC00",
+  "#0066FF", "#9933FF", "#FF69B4", "#8B4513", "#FFFFFF",
+];
+
+const DrawingCanvas: React.FC<DrawingCanvasProps> = ({ width = 600, height = 400 }) => {
   const { toast } = useToast();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentColor, setCurrentColor] = useState("#000000");
+  const [brushSize, setBrushSize] = useState(4);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [aiImage, setAiImage] = useState("");
 
   useEffect(() => {
-    if (!canvasRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }, []);
 
-    // Create the fabric.js canvas with drawing mode enabled
-    const canvas = new FabricCanvas(canvasRef.current, {
-      isDrawingMode: true,
-      width: 600,
-      height: 400,
-      backgroundColor: "#ffffff",
-    });
+  const getCanvasCoords = (e: React.MouseEvent | React.TouchEvent) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
 
-    // Initialize the brush properly after the canvas is fully loaded
-    setTimeout(() => {
-      if (canvas.freeDrawingBrush) {
-        canvas.freeDrawingBrush.color = "#000000";
-        canvas.freeDrawingBrush.width = 5;
-      }
-    }, 100);
-    
-    setFabricCanvas(canvas);
-
-    // Initialize the image classifier with WebGPU or WASM
-    const initClassifier = async () => {
-      try {
-        toast({
-          title: "Loading AI model...",
-          description: "This might take a few moments",
-        });
-        
-        // Try WebGPU first
-        try {
-          console.log("Initializing classifier with WebGPU...");
-          const imageClassifier = await pipeline(
-            "image-classification",
-            "onnx-community/mobilenetv4_conv_small.e2400_r224_in1k",
-            { device: "webgpu" }
-          );
-          setClassifier(imageClassifier);
-          console.log("Classifier initialized successfully with WebGPU");
-          toast({
-            title: "AI drawing recognition ready!",
-            description: "Using WebGPU for fast processing.",
-          });
-          return;
-        } catch (webgpuError) {
-          console.warn("WebGPU not available, falling back to WASM", webgpuError);
-        }
-        
-        // Fallback to WASM
-        console.log("Initializing classifier with WASM...");
-        const imageClassifier = await pipeline(
-          "image-classification",
-          "onnx-community/mobilenetv4_conv_small.e2400_r224_in1k",
-          { device: "wasm" }
-        );
-        setClassifier(imageClassifier);
-        console.log("Classifier initialized successfully with WASM");
-        toast({
-          title: "AI drawing recognition ready!",
-          description: "Using WASM for compatibility.",
-        });
-      } catch (error) {
-        console.error("Error initializing classifier:", error);
-        toast({
-          title: "Drawing recognition unavailable",
-          description: "The AI drawing recognition couldn't be loaded.",
-          variant: "destructive"
-        });
-      }
+    if ("touches" in e) {
+      return {
+        x: (e.touches[0].clientX - rect.left) * scaleX,
+        y: (e.touches[0].clientY - rect.top) * scaleY,
+      };
+    }
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
     };
-
-    initClassifier();
-
-    return () => {
-      canvas.dispose();
-    };
-  }, [toast]);
-
-  const handleClear = () => {
-    if (!fabricCanvas) return;
-    fabricCanvas.clear();
-    fabricCanvas.backgroundColor = "#ffffff";
-    fabricCanvas.renderAll();
-    toast({
-      title: "Canvas cleared",
-      description: "You can start drawing something new!",
-    });
   };
 
-  const toggleEraser = () => {
-    if (!fabricCanvas || !fabricCanvas.freeDrawingBrush) return;
-    
-    if (!isDrawing) {
-      fabricCanvas.freeDrawingBrush.color = "#000000";
-      fabricCanvas.freeDrawingBrush.width = 5;
-      toast({ 
-        title: "Brush selected", 
-        description: "You can now draw!" 
-      });
-    } else {
-      fabricCanvas.freeDrawingBrush.color = "#ffffff";
-      fabricCanvas.freeDrawingBrush.width = 20;
-      toast({ 
-        title: "Eraser selected", 
-        description: "You can now erase!" 
-      });
-    }
-    setIsDrawing(!isDrawing);
+  const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    setIsDrawing(true);
+    const { x, y } = getCanvasCoords(e);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.strokeStyle = currentColor;
+    ctx.lineWidth = brushSize;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
   };
 
-  const guessDrawing = async () => {
-    if (!fabricCanvas) {
-      toast({
-        title: "No drawing found",
-        description: "Please draw something first!",
-      });
-      return;
-    }
-    
-    if (!classifier) {
-      toast({
-        title: "AI not ready",
-        description: "The image recognition system is still loading. Please try again in a moment.",
-      });
-      return;
-    }
+  const draw = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault();
+    if (!isDrawing) return;
+    const { x, y } = getCanvasCoords(e);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx) return;
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const stopDrawing = () => setIsDrawing(false);
+
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    setAiImage("");
+  };
+
+  const generateAiImage = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const dataUrl = canvas.toDataURL("image/png");
+    setIsGenerating(true);
 
     try {
-      setIsProcessing(true);
-      toast({
-        title: "Analyzing your drawing...",
-        description: "Let me see what you've created!",
-      });
-      
-      const dataUrl = fabricCanvas.toDataURL({
-        format: 'png',
-        quality: 1,
-        multiplier: 1
-      });
-      
-      const result = await classifier(dataUrl);
-      
-      setIsProcessing(false);
-      
-      if (result && result.length > 0) {
-        const topResult = result[0];
-        const label = topResult.label.split(",")[0];
-        const confidence = Math.round(topResult.score * 100);
-        
-        toast({
-          title: "I think you drew...",
-          description: `${label} (${confidence}% confident)`,
-        });
-      } else {
-        toast({
-          title: "Hmm, I'm not sure",
-          description: "I couldn't recognize what you drew. Try drawing something clearer!",
-        });
-      }
-    } catch (error) {
-      setIsProcessing(false);
-      console.error("Error classifying image:", error);
-      toast({
-        title: "Oops!",
-        description: "I couldn't recognize your drawing. Try drawing something else!",
-        variant: "destructive"
-      });
+      const data = await generateImageFromDrawing(dataUrl, "A child's drawing");
+      setAiImage(data.imageUrl);
+      toast({ title: "AI Image Generated! 🎨", description: "Your drawing has been transformed!" });
+    } catch (error: any) {
+      toast({ title: "Oops!", description: error.message || "Could not generate AI image.", variant: "destructive" });
+    } finally {
+      setIsGenerating(false);
     }
+  };
+
+  const downloadDrawing = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const link = document.createElement("a");
+    link.download = "my-drawing.png";
+    link.href = canvas.toDataURL();
+    link.click();
   };
 
   return (
-    <div className="flex flex-col items-center gap-6">
-      <div className="border-2 border-kidz-primary rounded-lg overflow-hidden shadow-lg">
-        <canvas ref={canvasRef} className="max-w-full touch-none cursor-crosshair" />
+    <div className="kidz-card border-kidz-secondary">
+      <div className="flex items-center mb-4">
+        <div className="bg-kidz-light p-3 rounded-full">
+          <Palette className="h-6 w-6 text-kidz-dark" />
+        </div>
+        <h3 className="text-xl font-bold ml-3">Drawing Canvas</h3>
       </div>
 
-      <div className="flex gap-4">
-        <Button
-          variant="outline"
-          onClick={toggleEraser}
-          className={`${isDrawing ? 'bg-white' : 'bg-kidz-light'}`}
-        >
-          {isDrawing ? <Brush className="w-5 h-5" /> : <Eraser className="w-5 h-5" />}
-          {isDrawing ? 'Draw' : 'Erase'}
-        </Button>
-
-        <Button
-          variant="outline"
-          onClick={handleClear}
-          className="bg-white"
-        >
-          <Trash2 className="w-5 h-5" />
-          Clear
-        </Button>
-
-        <Button
-          onClick={guessDrawing}
-          disabled={isProcessing || !classifier}
-          className="bg-kidz-primary hover:bg-kidz-dark text-black"
-        >
-          {isProcessing ? (
-            <>
-              <Loader2 className="w-5 h-5 animate-spin mr-2" />
-              Analyzing...
-            </>
-          ) : (
-            "Guess My Drawing!"
-          )}
-        </Button>
+      {/* Color picker */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <span className="text-sm font-medium mr-2">Colors:</span>
+        {COLORS.map((color) => (
+          <button
+            key={color}
+            onClick={() => setCurrentColor(color)}
+            className={`w-8 h-8 rounded-full border-2 transition-transform ${currentColor === color ? "border-gray-800 scale-125" : "border-gray-300"
+              }`}
+            style={{ backgroundColor: color }}
+          />
+        ))}
+        <span className="text-sm font-medium ml-4">Size:</span>
+        <input
+          type="range"
+          min={1}
+          max={20}
+          value={brushSize}
+          onChange={(e) => setBrushSize(Number(e.target.value))}
+          className="w-24"
+        />
       </div>
-      
-      <div className="mt-2 text-sm text-gray-500 max-w-lg text-center">
-        <p>Draw clear, simple objects for best recognition. The AI works best with basic shapes like animals, vehicles, or common objects.</p>
+
+      {/* Canvas */}
+      <div className="flex flex-col lg:flex-row gap-6">
+        <div className="flex-1">
+          <div className="bg-white rounded-lg border-2 border-gray-200 overflow-hidden">
+            <canvas
+              ref={canvasRef}
+              width={width}
+              height={height}
+              className="w-full cursor-crosshair touch-none"
+              onMouseDown={startDrawing}
+              onMouseMove={draw}
+              onMouseUp={stopDrawing}
+              onMouseLeave={stopDrawing}
+              onTouchStart={startDrawing}
+              onTouchMove={draw}
+              onTouchEnd={stopDrawing}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2 mt-3">
+            <Button onClick={clearCanvas} variant="outline" className="border-red-300 text-red-600 hover:bg-red-50">
+              <Trash2 className="mr-2 h-4 w-4" /> Clear
+            </Button>
+            <Button onClick={downloadDrawing} variant="outline" className="border-kidz-primary">
+              <Download className="mr-2 h-4 w-4" /> Download
+            </Button>
+            <Button onClick={generateAiImage} disabled={isGenerating} className="bg-kidz-primary hover:bg-kidz-dark ml-auto">
+              {isGenerating ? (
+                <><Loader2 className="animate-spin mr-2 h-4 w-4" /> AI is Enhancing...</>
+              ) : (
+                <><Wand className="mr-2 h-4 w-4" /> Transform with AI</>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* AI enhanced image */}
+        {(aiImage || isGenerating) && (
+          <div className="flex-1">
+            <h4 className="text-lg font-medium mb-2">AI Enhanced Version</h4>
+            <div className="bg-gray-50 rounded-lg border-2 border-gray-200 flex items-center justify-center" style={{ minHeight: height }}>
+              {isGenerating ? (
+                <div className="text-center p-8">
+                  <Loader2 className="h-10 w-10 animate-spin text-kidz-primary mx-auto mb-3" />
+                  <p>AI is transforming your drawing...</p>
+                  <p className="text-sm text-gray-400 mt-1">This may take 10-30 seconds</p>
+                </div>
+              ) : aiImage ? (
+                <img src={aiImage} alt="AI enhanced drawing" className="max-w-full rounded-lg" />
+              ) : null}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

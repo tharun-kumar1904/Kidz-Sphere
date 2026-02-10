@@ -1,80 +1,85 @@
-import { useState } from "react";
+
+import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { Button } from "@/components/ui/button";
-import { Pencil } from "lucide-react";
+import { Loader2, RefreshCw, Pencil } from "lucide-react";
 import DrawingCanvas from "@/components/Canvas/DrawingCanvas";
+import { generateDrawingPrompt } from "@/lib/api";
 
 const DrawingPrompts = () => {
   const { toast } = useToast();
-  const [currentPrompt, setCurrentPrompt] = useState("Can you draw a dragon that lives in a forest made of candy?");
-  
-  const drawingPrompts = [
-    "Draw a friendly alien having a picnic on the moon.",
-    "Create a superhero whose power is controlling the weather.",
-    "Draw your favorite animal wearing fancy clothes.",
-    "Imagine and draw a new type of fruit that combines two existing fruits.",
-    "Draw a magical treehouse where you'd like to live.",
-    "Create a scene of underwater creatures having a party.",
-    "Draw a robot that helps people with a specific job.",
-    "Design a new vehicle that can travel on land, water, and in the air.",
-    "Draw a monster that is actually very friendly and misunderstood.",
-    "Create a map of an imaginary island with hidden treasure."
-  ];
+  const [currentPrompt, setCurrentPrompt] = useState("");
+  const [tips, setTips] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const generateNewPrompt = () => {
-    const randomIndex = Math.floor(Math.random() * drawingPrompts.length);
-    setCurrentPrompt(drawingPrompts[randomIndex]);
-    toast({
-      title: "New drawing idea generated! 🎨",
-      description: "Try drawing this new creation!",
-    });
+  const loadPrompt = async () => {
+    setIsLoading(true);
+    try {
+      const data = await generateDrawingPrompt();
+      setCurrentPrompt(data.prompt);
+      setTips(data.tips || []);
+      toast({ title: "New drawing prompt! 🎨", description: "Time to get creative!" });
+    } catch (error: any) {
+      toast({ title: "Oops!", description: error.message || "Could not load prompt.", variant: "destructive" });
+      // Fallback prompt
+      setCurrentPrompt("Draw your favorite animal doing something funny! 🎨");
+      setTips(["Start with the body shape", "Add fun details and accessories"]);
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  useEffect(() => {
+    loadPrompt();
+  }, []);
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-kidz-background">
       <DashboardSidebar />
-      
+
       <main className="flex-1 p-4 lg:p-8 pt-16 lg:pt-8">
         <div className="kidz-container">
           <header className="mb-8">
-            <h1 className="text-3xl font-bold mb-2">Drawing Prompts</h1>
-            <p className="text-gray-600">Get creative with these fun drawing ideas!</p>
+            <h1 className="text-3xl font-bold mb-2 flex items-center">
+              <Pencil className="mr-2 h-8 w-8 text-kidz-primary" />
+              Drawing Studio
+            </h1>
+            <p className="text-gray-600">AI-generated drawing prompts — every challenge is unique!</p>
           </header>
 
-          <div className="kidz-card border-kidz-secondary max-w-3xl mx-auto">
-            <div className="flex items-center mb-4">
-              <div className="bg-kidz-light p-3 rounded-full">
-                <Pencil className="h-6 w-6 text-kidz-dark" />
-              </div>
-              <h3 className="text-xl font-bold ml-3">Your Drawing Challenge</h3>
-            </div>
-            
-            <div className="bg-kidz-light/50 rounded-lg p-6 mb-6 border border-kidz-light">
-              <p className="text-2xl font-medium text-center">{currentPrompt}</p>
-            </div>
-            
-            <div className="text-center mb-8">
-              <Button 
-                onClick={generateNewPrompt}
-                className="px-8 py-6 text-lg bg-kidz-secondary hover:bg-kidz-accent"
-              >
-                Generate New Drawing Idea
+          <div className="kidz-card border-kidz-primary mb-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold">Your Drawing Challenge</h2>
+              <Button onClick={loadPrompt} variant="outline" disabled={isLoading} className="border-kidz-primary">
+                {isLoading ? <Loader2 className="animate-spin h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
+                <span className="ml-2">New Prompt</span>
               </Button>
             </div>
 
-            <DrawingCanvas />
-            
-            <div className="mt-8 bg-white p-4 rounded-lg border border-gray-200">
-              <h4 className="font-bold mb-2">Drawing Tips:</h4>
-              <ul className="list-disc pl-5 space-y-1 text-gray-700">
-                <li>Start with basic shapes and add details later</li>
-                <li>Don't worry about making mistakes - they can become part of your art!</li>
-                <li>Use the eraser tool to fix any mistakes</li>
-                <li>Click "Guess My Drawing" when you're done to see if AI can recognize it!</li>
-              </ul>
-            </div>
+            {isLoading && !currentPrompt ? (
+              <div className="text-center py-8">
+                <Loader2 className="animate-spin h-8 w-8 text-kidz-primary mx-auto mb-3" />
+                <p className="text-gray-500">AI is thinking of a creative challenge...</p>
+              </div>
+            ) : (
+              <>
+                <div className="bg-kidz-light/50 rounded-lg p-5 mb-4 border border-kidz-light">
+                  <p className="text-xl font-medium text-center">{currentPrompt}</p>
+                </div>
+                {tips.length > 0 && (
+                  <div className="bg-blue-50 rounded-lg p-4 border border-blue-100">
+                    <p className="text-sm font-medium text-blue-700 mb-2">💡 Drawing Tips:</p>
+                    <ul className="text-sm text-blue-600 list-disc pl-5 space-y-1">
+                      {tips.map((tip, i) => <li key={i}>{tip}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
           </div>
+
+          <DrawingCanvas />
         </div>
       </main>
     </div>

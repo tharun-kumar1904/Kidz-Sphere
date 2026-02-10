@@ -1,225 +1,144 @@
 
 import { useState, useEffect } from "react";
-import { useToast } from "@/hooks/use-toast";
 import DashboardSidebar from "@/components/DashboardSidebar";
-import ActivityCard from "@/components/ActivityCard";
 import { Button } from "@/components/ui/button";
-import { 
-  Calendar, BookOpen, Lightbulb, Gamepad,
-  Star, Award, Edit, Check, Moon, Image
-} from "lucide-react";
+import { Star, BookOpen, Brain, Image, Loader2, Calendar, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useToast } from "@/hooks/use-toast";
+import { generateDailyActivities, generateStory } from "@/lib/api";
 
 const Dashboard = () => {
   const { toast } = useToast();
-  const [completedTasks, setCompletedTasks] = useState<string[]>([]);
-  const [dailyActivity] = useState("Make a paper boat and test it in water today!");
-  const [drawingPrompt] = useState("Mix a unicorn, castle and magic wand to create a bedtime story!");
-  const [loginRecords, setLoginRecords] = useState<any[]>([]);
-  const [currentUser, setCurrentUser] = useState<string>("");
-  
-  // Load login records when component mounts
-  useEffect(() => {
-    // Get current user
-    const user = localStorage.getItem("currentUser") || "";
-    setCurrentUser(user);
-    
-    // Get login records
-    const records = JSON.parse(localStorage.getItem("loginRecords") || "[]");
-    setLoginRecords(records);
-  }, []);
-  
-  const activities = [
-    {
-      icon: <Calendar className="h-6 w-6 text-kidz-dark" />,
-      title: "Daily Activities",
-      description: "Exciting and educational activities tailored just for you!",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/daily-activities"
-    },
-    {
-      icon: <Moon className="h-6 w-6 text-kidz-dark" />,
-      title: "Bedtime Story Mixer",
-      description: "Create unique bedtime stories by mixing characters, places, and objects!",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/bedtime-stories"
-    },
-    {
-      icon: <BookOpen className="h-6 w-6 text-kidz-dark" />,
-      title: "Story Time",
-      description: "Embark on magical adventures with interactive stories.",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/stories"
-    },
-    {
-      icon: <Lightbulb className="h-6 w-6 text-kidz-dark" />,
-      title: "Brain Games",
-      description: "Fun puzzles and quizzes to exercise your amazing brain!",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/games"
-    },
-    {
-      icon: <Gamepad className="h-6 w-6 text-kidz-dark" />,
-      title: "Offline Games",
-      description: "Exciting games to play away from screens with friends and family.",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/offline-games"
-    },
-    {
-      icon: <Image className="h-6 w-6 text-kidz-dark" />,
-      title: "Text to Image",
-      description: "Turn your words into pictures with our magical image creator!",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/text-to-image"
-    },
-    {
-      icon: <Star className="h-6 w-6 text-kidz-dark" />,
-      title: "Roleplay Adventures",
-      description: "Become a hero in your own exciting adventure story!",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/adventures"
-    },
-    {
-      icon: <Award className="h-6 w-6 text-kidz-dark" />,
-      title: "DIY Projects",
-      description: "Create amazing crafts and experiments with household items.",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/projects"
-    },
-    {
-      icon: <Edit className="h-6 w-6 text-kidz-dark" />,
-      title: "ABC & 123",
-      description: "Fun ways to learn letters, numbers, and early skills.",
-      color: "bg-gradient-to-br from-white to-amber-50",
-      link: "/dashboard/early-learning"
-    },
-  ];
+  const [activities, setActivities] = useState<{ title: string; description: string; category: string }[]>([]);
+  const [featuredStory, setFeaturedStory] = useState<{ title: string; content: string } | null>(null);
+  const [isLoadingActivities, setIsLoadingActivities] = useState(true);
+  const [isLoadingStory, setIsLoadingStory] = useState(false);
 
-  const completeTask = () => {
-    if (!completedTasks.includes(dailyActivity)) {
-      setCompletedTasks([...completedTasks, dailyActivity]);
-      toast({
-        title: "Great job! Task completed! 🌟",
-        description: "You've earned a star for your achievement chart!",
-      });
+  const userName = localStorage.getItem("currentUser") || "Explorer";
+
+  useEffect(() => {
+    loadActivities();
+  }, []);
+
+  const loadActivities = async () => {
+    setIsLoadingActivities(true);
+    try {
+      const data = await generateDailyActivities(3, 7);
+      setActivities(data.activities || []);
+    } catch {
+      setActivities([
+        { title: "Creative Drawing", description: "Draw something amazing today! 🎨", category: "creative" },
+        { title: "Story Time", description: "Read a magical AI story! 📚", category: "educational" },
+        { title: "Math Challenge", description: "Test your skills with a quiz! 🧠", category: "educational" },
+      ]);
+    } finally {
+      setIsLoadingActivities(false);
     }
   };
 
-  const generateNewPrompt = () => {
-    toast({
-      title: "Let's create a story! 📚",
-      description: "Head to the Bedtime Story Mixer to create your own tale!",
-    });
+  const loadFeaturedStory = async () => {
+    setIsLoadingStory(true);
+    try {
+      const data = await generateStory(7);
+      setFeaturedStory(data.story);
+    } catch {
+      toast({ title: "Story unavailable", description: "Visit the Stories page for more!", variant: "destructive" });
+    } finally {
+      setIsLoadingStory(false);
+    }
   };
+
+  const quickLinks = [
+    { title: "Story Time", icon: BookOpen, path: "/stories", color: "bg-purple-100 text-purple-600" },
+    { title: "Math Quiz", icon: Brain, path: "/games", color: "bg-blue-100 text-blue-600" },
+    { title: "Text to Image", icon: Image, path: "/text-to-image", color: "bg-pink-100 text-pink-600" },
+    { title: "Adventures", icon: Star, path: "/adventures", color: "bg-amber-100 text-amber-600" },
+  ];
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-kidz-background">
       <DashboardSidebar />
-      
+
       <main className="flex-1 p-4 lg:p-8 pt-16 lg:pt-8">
         <div className="kidz-container">
+          {/* Welcome Header */}
           <header className="mb-8">
-            <h1 className="text-3xl font-bold mb-2">Welcome to KidzSphere{currentUser ? `, ${currentUser}` : ''}!</h1>
-            <p className="text-gray-600">Ready for today's fun adventures?</p>
+            <h1 className="text-3xl font-bold mb-2">
+              Welcome back, {userName}! 🌟
+            </h1>
+            <p className="text-gray-600">What would you like to explore today?</p>
           </header>
 
-          <section className="mb-10">
-            <h2 className="text-2xl font-bold mb-4">Today's Highlights</h2>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Daily Activity Card */}
-              <div className="kidz-card border-kidz-primary">
-                <div className="flex items-center mb-4">
-                  <div className="bg-kidz-light p-3 rounded-full">
-                    <Calendar className="h-6 w-6 text-kidz-dark" />
-                  </div>
-                  <h3 className="text-xl font-bold ml-3">Daily Activity</h3>
+          {/* Quick Links */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            {quickLinks.map(({ title, icon: Icon, path, color }) => (
+              <Link to={path} key={path} className="kidz-card border-kidz-primary hover:shadow-lg transition-all duration-200 group">
+                <div className={`p-3 rounded-full ${color} w-fit mb-3`}>
+                  <Icon className="h-6 w-6" />
                 </div>
-                
-                <div className="bg-kidz-light/50 rounded-lg p-4 mb-4 border border-kidz-light">
-                  <p className="text-lg">{dailyActivity}</p>
-                </div>
-                
-                <Button 
-                  onClick={completeTask}
-                  className={`w-full ${completedTasks.includes(dailyActivity) ? 'bg-green-500 hover:bg-green-600' : 'bg-kidz-primary hover:bg-kidz-dark'}`}
-                >
-                  {completedTasks.includes(dailyActivity) ? (
-                    <>
-                      <Check className="mr-2 h-4 w-4" /> Completed
-                    </>
-                  ) : (
-                    'Mark as Done'
-                  )}
-                </Button>
-              </div>
-              
-              {/* Bedtime Story Card */}
-              <div className="kidz-card border-kidz-secondary">
-                <div className="flex items-center mb-4">
-                  <div className="bg-kidz-light p-3 rounded-full">
-                    <Moon className="h-6 w-6 text-kidz-dark" />
-                  </div>
-                  <h3 className="text-xl font-bold ml-3">Bedtime Story Idea</h3>
-                </div>
-                
-                <div className="bg-kidz-light/50 rounded-lg p-4 mb-4 border border-kidz-light">
-                  <p className="text-lg">{drawingPrompt}</p>
-                </div>
-                
-                <Button 
-                  onClick={generateNewPrompt}
-                  className="w-full bg-kidz-secondary hover:bg-kidz-accent"
-                >
-                  Create a Story
-                </Button>
-              </div>
-            </div>
-          </section>
+                <h3 className="font-bold group-hover:text-kidz-primary">{title}</h3>
+              </Link>
+            ))}
+          </div>
 
-          {/* Login Records Section */}
-          {loginRecords.length > 0 && (
-            <section className="mb-10">
-              <h2 className="text-2xl font-bold mb-4">Recent Logins</h2>
-              <div className="kidz-card">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full">
-                    <thead>
-                      <tr className="border-b">
-                        <th className="text-left py-2 px-4">Email</th>
-                        <th className="text-left py-2 px-4">Date & Time</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {loginRecords.slice(-5).reverse().map((record, index) => (
-                        <tr key={index} className="border-b">
-                          <td className="py-2 px-4">{record.email}</td>
-                          <td className="py-2 px-4">
-                            {new Date(record.timestamp).toLocaleString()}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Daily Activities */}
+            <div className="kidz-card border-kidz-secondary">
+              <div className="flex items-center mb-4">
+                <Calendar className="h-6 w-6 text-kidz-primary mr-2" />
+                <h2 className="text-xl font-bold">Today's Activities</h2>
               </div>
-            </section>
-          )}
 
-          <section>
-            <h2 className="text-2xl font-bold mb-6">Explore Activities</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {activities.map((activity, index) => (
-                <ActivityCard
-                  key={index}
-                  icon={activity.icon}
-                  title={activity.title}
-                  description={activity.description}
-                  color={activity.color}
-                  link={activity.link}
-                />
-              ))}
+              {isLoadingActivities ? (
+                <div className="text-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-kidz-primary mx-auto mb-2" />
+                  <p className="text-gray-500">Loading today's AI suggestions...</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activities.map((activity, i) => (
+                    <div key={i} className="bg-kidz-light/50 rounded-lg p-4 border border-kidz-light">
+                      <p className="font-medium">{activity.title}</p>
+                      <p className="text-sm text-gray-600">{activity.description}</p>
+                    </div>
+                  ))}
+                  <Link to="/daily-activities" className="text-sm text-kidz-primary hover:underline block text-center mt-2">
+                    See all activities →
+                  </Link>
+                </div>
+              )}
             </div>
-          </section>
+
+            {/* Featured Story */}
+            <div className="kidz-card border-kidz-primary">
+              <div className="flex items-center mb-4">
+                <Sparkles className="h-6 w-6 text-kidz-primary mr-2" />
+                <h2 className="text-xl font-bold">Quick Story</h2>
+              </div>
+
+              {isLoadingStory ? (
+                <div className="text-center py-8">
+                  <Loader2 className="h-8 w-8 animate-spin text-kidz-primary mx-auto mb-2" />
+                  <p className="text-gray-500">AI is writing a quick story...</p>
+                </div>
+              ) : featuredStory ? (
+                <div className="bg-kidz-light/30 rounded-lg p-4">
+                  <h4 className="font-bold mb-2">{featuredStory.title}</h4>
+                  <p className="text-sm text-gray-700 line-clamp-5">{featuredStory.content}</p>
+                  <Link to="/stories" className="text-sm text-kidz-primary hover:underline block mt-2">
+                    Read more stories →
+                  </Link>
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <BookOpen className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+                  <Button onClick={loadFeaturedStory} className="bg-kidz-primary hover:bg-kidz-dark">
+                    <Sparkles className="mr-2 h-4 w-4" /> Generate a Quick Story
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </main>
     </div>
