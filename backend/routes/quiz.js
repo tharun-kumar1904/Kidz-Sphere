@@ -40,6 +40,7 @@ Rules:
 - Generate exactly ${count} questions.
 - Each question must have exactly one correct numerical answer.
 - Include encouraging messages for correct answers.
+- Give a detailed explanation of how to get the correct answer. The explanation should be kid-friendly.
 - Make questions fun with occasional emoji or playful language.
 - EVERY question must be different; no repeats.
 
@@ -50,7 +51,8 @@ Respond in this exact JSON format:
       "question": "The question text",
       "answer": "The correct numerical answer as a string",
       "hint": "A helpful hint",
-      "encouragement": "A fun encouragement message for getting it right"
+      "encouragement": "A fun encouragement message for getting it right",
+      "explanation": "A kid-friendly step-by-step reasoning on how to solve it."
     }
   ],
   "ageGroup": "${ageGroup}",
@@ -58,6 +60,7 @@ Respond in this exact JSON format:
 }`;
 
         const userPrompt = `Generate ${count} unique, fun math quiz questions for age group ${ageGroup}.`;
+
 
         const result = await chatCompletion(systemPrompt, userPrompt, {
             temperature: 0.9,
@@ -183,6 +186,7 @@ function generateFallbackQuiz(ageGroup, count) {
             answer,
             hint: "Take your time and think carefully!",
             encouragement: ["Great job! 🎉", "You're a math star! ⭐", "Amazing work! 🏆", "Brilliant! 🧠", "Wonderful! 🌟"][i % 5],
+            explanation: "Let's count it out: " + question.replace(" = ?", " is " + answer) + "!",
         });
     }
 

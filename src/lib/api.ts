@@ -83,6 +83,7 @@ export interface QuizQuestion {
     answer: string;
     hint?: string;
     encouragement?: string;
+    explanation?: string;
 }
 
 export async function generateQuiz(ageGroup: string, count?: number, userId?: string) {

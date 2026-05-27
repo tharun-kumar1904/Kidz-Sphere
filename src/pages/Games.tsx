@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import { Button } from "@/components/ui/button";
-import { Lightbulb, Loader2, Trophy, Star, RefreshCw } from "lucide-react";
+import { Lightbulb, Loader2, Trophy, Star, RefreshCw, Volume2 } from "lucide-react";
 import { generateQuiz, type QuizQuestion } from "@/lib/api";
 
 const Games = () => {
@@ -37,10 +37,30 @@ const Games = () => {
     }
   };
 
+  const readAloud = (text: string) => {
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 0.9;
+        utterance.pitch = 1.1;
+        window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  const nextQuestion = () => {
+      setShowResult(null);
+      setUserAnswer("");
+      if (currentIndex + 1 >= questions.length) {
+        setIsFinished(true);
+      } else {
+        setCurrentIndex(i => i + 1);
+      }
+  };
+
   const checkAnswer = () => {
     if (!questions[currentIndex]) return;
 
-    const correct = userAnswer.trim() === questions[currentIndex].answer.trim();
+    const correct = String(userAnswer).trim().toLowerCase() === String(questions[currentIndex].answer).trim().toLowerCase();
     setShowResult(correct ? "correct" : "wrong");
 
     if (correct) {
@@ -49,24 +69,21 @@ const Games = () => {
         title: questions[currentIndex].encouragement || "Correct! 🎉",
         description: "Great job solving that one!",
       });
+
+      // Move to next question after delay
+      setTimeout(nextQuestion, 1500);
     } else {
       toast({
         title: "Not quite right",
-        description: `The answer was ${questions[currentIndex].answer}. Keep trying! 💪`,
+        description: `Take a look at the explanation to see how it's done! 💪`,
         variant: "destructive",
       });
-    }
-
-    // Move to next question after delay
-    setTimeout(() => {
-      setShowResult(null);
-      setUserAnswer("");
-      if (currentIndex + 1 >= questions.length) {
-        setIsFinished(true);
-      } else {
-        setCurrentIndex(i => i + 1);
+      
+      // Optionally read explanation aloud automatically when they get it wrong
+      if (questions[currentIndex].explanation) {
+          readAloud(questions[currentIndex].explanation!);
       }
-    }, 1500);
+    }
   };
 
   const getEncouragement = () => {
@@ -139,7 +156,12 @@ const Games = () => {
                 </div>
               ) : questions.length > 0 ? (
                 <>
-                  <p className="text-3xl font-bold mb-8">{questions[currentIndex].question}</p>
+                  <div className="flex justify-center items-center gap-4 mb-8">
+                    <p className="text-3xl font-bold">{questions[currentIndex].question}</p>
+                    <Button variant="ghost" size="icon" onClick={() => readAloud(questions[currentIndex].question)} className="rounded-full flex-shrink-0 hover:bg-kidz-light">
+                      <Volume2 className="h-6 w-6 text-kidz-primary" />
+                    </Button>
+                  </div>
 
                   {questions[currentIndex].hint && (
                     <p className="text-sm text-gray-500 mb-4">💡 Hint: {questions[currentIndex].hint}</p>
@@ -160,9 +182,25 @@ const Games = () => {
                     />
                   </div>
 
-                  <Button onClick={checkAnswer} className="bg-kidz-primary hover:bg-kidz-dark mr-2" disabled={!userAnswer.trim() || showResult !== null}>
-                    Check Answer
-                  </Button>
+                  {showResult === "wrong" && questions[currentIndex].explanation && (
+                    <div className="bg-red-50 border border-red-200 p-4 rounded-lg mb-6 text-left relative max-w-md mx-auto">
+                      <h4 className="font-bold text-red-700 mb-1">Let's learn how:</h4>
+                      <p className="text-red-600 pr-10">{questions[currentIndex].explanation}</p>
+                      <Button variant="ghost" size="icon" onClick={() => readAloud(questions[currentIndex].explanation || "")} className="absolute right-2 top-2 rounded-full text-red-500 hover:text-red-700 hover:bg-red-100">
+                        <Volume2 className="h-5 w-5" />
+                      </Button>
+                    </div>
+                  )}
+
+                  {!showResult || showResult === "correct" ? (
+                      <Button onClick={checkAnswer} className="bg-kidz-primary hover:bg-kidz-dark mr-2" disabled={!userAnswer.trim() || showResult !== null}>
+                        Check Answer
+                      </Button>
+                  ) : (
+                      <Button onClick={nextQuestion} className="bg-kidz-secondary text-kidz-dark hover:bg-kidz-accent mr-2 border border-kidz-primary">
+                        Next Question
+                      </Button>
+                  )}
                 </>
               ) : (
                 <div className="py-12">
